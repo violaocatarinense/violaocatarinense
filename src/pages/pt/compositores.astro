@@ -1,6 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import ModalBiografias from '../../components/ModalBiografias.astro'; // IMPORTAÇÃO DO NOVO COMPONENTE
+import ModalBiografias from '../../components/ModalBiografias.astro';
 
 // --- BANCO DE DADOS DOS MÚSICOS ---
 import { musicos } from '../../data/musicospt.js';
@@ -11,7 +11,6 @@ import { discografia } from '../../data/discografia.js';
 
 musicos.sort((a, b) => a.nome.localeCompare(b.nome));
 
-// Função para gerar o texto de atuação
 function obter_atuacao(eh_compositor, eh_violonista) {
     if (eh_compositor && eh_violonista) return "Compositor e Violonista";
     if (eh_compositor) return "Compositor";
@@ -19,12 +18,10 @@ function obter_atuacao(eh_compositor, eh_violonista) {
     return "";
 }
 
-// Funções para verificar se o músico possui registros (usando o ID)
 function verificar_catalogo(id_musico) {
     return catalogo.some(item => item.id === id_musico); 
 }
 
-// Verifica Discografia pelo NOME (nova lógica!)
 function verificar_discografia(nome_musico) {
     return discografia.some(item => item.nome.toLowerCase().trim() === nome_musico.toLowerCase().trim());
 }
@@ -73,11 +70,11 @@ function verificar_discografia(nome_musico) {
         <div class="max-w-md w-full mx-auto px-4 mt-4">
             <div class="relative group">
                 <input 
-                        type="text" 
-                        id="buscaCatalogo"
-                        placeholder="Buscar por músico..." 
-                        class="w-full px-6 py-3 rounded-full border-2 border-stone-200 focus:border-red-900 focus:outline-none transition-all duration-300 shadow-sm text-lg font-serif italic text-stone-700 bg-white"
-                    />
+                    type="text" 
+                    id="buscaCatalogo"
+                    placeholder="Buscar por músico..." 
+                    class="w-full px-6 py-3 rounded-full border-2 border-stone-200 focus:border-red-900 focus:outline-none transition-all duration-300 shadow-sm text-lg font-serif italic text-stone-700 bg-white"
+                />
                 <div class="absolute right-5 top-1/2 -translate-y-1/2 text-stone-400 group-focus-within:text-red-700 transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -90,13 +87,12 @@ function verificar_discografia(nome_musico) {
 </header>
 
 <style>
-    /* Animações das notas musicais subindo e desaparecendo suavemente */
     .animate-note-1 {
         animation: float-music 4s ease-in-out infinite;
     }
     .animate-note-2 {
         animation: float-music 5s ease-in-out infinite 1.5s;
-        opacity: 0; /* Começa invisível até a animação rodar */
+        opacity: 0;
     }
     .animate-note-3 {
         animation: float-music 6s ease-in-out infinite 0.7s;
@@ -117,7 +113,7 @@ function verificar_discografia(nome_musico) {
         return (
         <div 
             class="musico-card group cursor-pointer transform transition-all hover:-translate-y-2" 
-            onclick={`abrirModal('${musico.id}')`}
+            data-musico-id={musico.id}
             data-nome={musico.nome.toLowerCase()}
         >
             <div class="overflow-hidden rounded-full shadow-lg aspect-square mb-4 relative bg-gray-100 border-4 border-white max-w-[150px] md:max-w-[180px] mx-auto">
@@ -154,26 +150,24 @@ function verificar_discografia(nome_musico) {
     Nenhum músico encontrado com este nome.
 </p>
 
-    {/* O MODAL FOI SUBSTITUÍDO POR ESTA ÚNICA LINHA AQUI! */}
-    <ModalBiografias />
+<ModalBiografias />
 
 </Layout>
 
 <script is:inline>
-// A Lógica da Barra de Pesquisa continua aqui, pois pertence só a esta página
-document.addEventListener('DOMContentLoaded', () => {
+function initCompositoresPage() {
     const searchInput = document.getElementById('buscaCatalogo'); 
     const cards = document.querySelectorAll('.musico-card');
     const noResultsCards = document.getElementById('noResultsCards');
 
-    if (searchInput) {
+    if (searchInput && !searchInput.dataset.bound) {
+        searchInput.dataset.bound = 'true';
         searchInput.addEventListener('input', () => {
             const termoBusca = searchInput.value.toLowerCase().trim();
             let encontrouQualquer = false;
 
             cards.forEach(card => {
-                const nomeCompositor = card.getAttribute('data-nome');
-                
+                const nomeCompositor = card.getAttribute('data-nome') || '';
                 if (nomeCompositor.includes(termoBusca)) {
                     card.style.display = 'block';
                     encontrouQualquer = true;
@@ -182,12 +176,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
 
-            if (encontrouQualquer) {
-                noResultsCards.classList.add('hidden');
-            } else {
-                noResultsCards.classList.remove('hidden');
+            if (noResultsCards) {
+                noResultsCards.classList.toggle('hidden', encontrouQualquer);
             }
         });
     }
-});
+}
+
+// Delegação global para abrir o modal mesmo após transições de página
+if (!window.__musicoCardClickBound) {
+    window.__musicoCardClickBound = true;
+    document.addEventListener('click', (event) => {
+        const card = event.target.closest('.musico-card[data-musico-id]');
+        if (!card) return;
+
+        const id = card.getAttribute('data-musico-id');
+        if (typeof window.abrirModal === 'function') {
+            window.abrirModal(id);
+        }
+    });
+}
+
+// Roda no carregamento inicial e nas navegações SPA (View Transitions)
+document.addEventListener('astro:page-load', initCompositoresPage);
+if (document.readyState !== 'loading') {
+    initCompositoresPage();
+}
 </script>
